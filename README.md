@@ -123,6 +123,8 @@ python analysis/analisis_resultados.py
 ## 👤 Autor
 
 **Reguel_Art** — Física I para Ingeniería.
+
+
 Ejecucion:
   Y si es la primera vez o en otra máquina, instala dependencias antes:
   pip install -r requirements.txt
