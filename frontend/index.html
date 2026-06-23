@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador Balístico — Dashboard Táctico</title>
+
+  <!-- Tailwind CSS (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js (CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    /* Tipografía monoespaciada estilo terminal y rejilla de fondo tipo radar */
+    body {
+      font-family: 'Consolas', 'Courier New', monospace;
+      background-color: #0a0e0a;
+      background-image:
+        linear-gradient(rgba(0, 255, 204, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 255, 204, 0.04) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    /* Sliders personalizados (dark / neón) */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 4px;
+      background: #1a2a28;
+      outline: none;
+    }
+    /* Pulgar del slider — Chrome/Edge/Safari */
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: #00ffcc;
+      cursor: pointer;
+      box-shadow: 0 0 8px #00ffcc;
+    }
+    /* Pulgar del slider — Firefox */
+    input[type="range"]::-moz-range-thumb {
+      width: 18px; height: 18px;
+      border: none;
+      border-radius: 50%;
+      background: #00ffcc;
+      cursor: pointer;
+      box-shadow: 0 0 8px #00ffcc;
+    }
+    .glow-cyan    { text-shadow: 0 0 8px rgba(0, 255, 204, 0.7); }
+    .glow-magenta { text-shadow: 0 0 8px rgba(255, 0, 255, 0.7); }
+  </style>
+</head>
+
+<body class="text-gray-200 min-h-screen p-4 md:p-6">
+
+  <!-- ENCABEZADO -->
+  <header class="mb-5 border-b border-cyan-900 pb-3">
+    <h1 class="text-2xl md:text-3xl font-bold text-cyan-400 glow-cyan tracking-widest">
+      ◢ SIMULADOR BALÍSTICO TÁCTICO
+    </h1>
+    <p class="text-xs text-gray-500 mt-1">
+      MÉTODO DE EULER (Δt = 0.01s) · ARQUITECTURA CLIENTE-SERVIDOR · FLASK + CHART.JS
+    </p>
+    <p id="estado-conexion" class="text-xs mt-1 text-yellow-500">● Conectando con el servidor…</p>
+  </header>
+
+  <!-- LAYOUT PRINCIPAL: controles (izq) + gráfico/resultados (der) -->
+  <div class="grid grid-cols-1 lg:grid-cols-4 gap-5">
+
+    <!-- ============ PANEL DE CONTROL (SLIDERS) ============ -->
+    <section class="lg:col-span-1 bg-black/40 rounded-xl border border-cyan-900/60 p-5 space-y-5">
+      <h2 class="text-cyan-400 font-bold text-sm tracking-wider border-b border-cyan-900/60 pb-2">
+        ◢ PARÁMETROS DE LANZAMIENTO
+      </h2>
+
+      <!-- Cada slider se genera con la misma estructura -->
+      <!-- v0 -->
+      <div>
+        <div class="flex justify-between text-xs mb-1">
+          <label for="v0" class="text-gray-400">Velocidad inicial v₀</label>
+          <span id="val-v0" class="text-cyan-300 font-bold">30 m/s</span>
+        </div>
+        <input type="range" id="v0" min="10" max="60" step="0.5" value="30" class="w-full">
+      </div>
+
+      <!-- ángulo -->
+      <div>
+        <div class="flex justify-between text-xs mb-1">
+          <label for="angulo" class="text-gray-400">Ángulo de lanzamiento θ</label>
+          <span id="val-angulo" class="text-cyan-300 font-bold">45°</span>
+        </div>
+        <input type="range" id="angulo" min="10" max="90" step="1" value="45" class="w-full">
+      </div>
+
+      <!-- masa -->
+      <div>
+        <div class="flex justify-between text-xs mb-1">
+          <label for="masa" class="text-gray-400">Masa del proyectil m</label>
+          <span id="val-masa" class="text-cyan-300 font-bold">1.00 kg</span>
+        </div>
+        <input type="range" id="masa" min="0.1" max="10" step="0.1" value="1" class="w-full">
+      </div>
+
+      <!-- fricción k -->
+      <div>
+        <div class="flex justify-between text-xs mb-1">
+          <label for="k" class="text-gray-400">Coeficiente de fricción k</label>
+          <span id="val-k" class="text-cyan-300 font-bold">0.040</span>
+        </div>
+        <input type="range" id="k" min="0" max="0.1" step="0.001" value="0.04" class="w-full">
+      </div>
+
+      <!-- viento -->
+      <div>
+        <div class="flex justify-between text-xs mb-1">
+          <label for="viento" class="text-gray-400">Velocidad del viento v_w</label>
+          <span id="val-viento" class="text-yellow-300 font-bold">0 m/s</span>
+        </div>
+        <input type="range" id="viento" min="-20" max="20" step="1" value="0" class="w-full">
+        <p id="info-viento" class="text-[11px] text-yellow-500/80 mt-1 h-4"></p>
+      </div>
+
+      <button id="btn-reset"
+        class="w-full mt-2 py-2 text-xs rounded bg-cyan-900/40 hover:bg-cyan-700/50
+               border border-cyan-700/50 text-cyan-300 transition">
+        ↺ RESTABLECER VALORES
+      </button>
+
+      <!-- Exportación de resultados -->
+      <div class="pt-3 mt-3 border-t border-cyan-900/60 space-y-2">
+        <h2 class="text-cyan-400 font-bold text-sm tracking-wider">◢ EXPORTAR</h2>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-png"
+            class="py-2 text-xs rounded bg-fuchsia-900/40 hover:bg-fuchsia-700/50
+                   border border-fuchsia-700/50 text-fuchsia-300 transition">
+            ⬇ GRÁFICA PNG
+          </button>
+          <button id="btn-csv"
+            class="py-2 text-xs rounded bg-green-900/40 hover:bg-green-700/50
+                   border border-green-700/50 text-green-300 transition">
+            ⬇ DATOS CSV
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ GRÁFICO + RESULTADOS ============ -->
+    <section class="lg:col-span-3 space-y-5">
+
+      <!-- Gráfico -->
+      <div class="bg-black/50 rounded-xl border border-cyan-900/60 p-4" style="height: 460px;">
+        <canvas id="grafico"></canvas>
+      </div>
+
+      <!-- Tarjetas de resultados -->
+      <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+        <!-- Columna IDEAL -->
+        <div class="bg-black/50 rounded-xl border border-cyan-700/50 p-4">
+          <h3 class="text-cyan-400 text-xs font-bold mb-3 glow-cyan">▣ MODELO IDEAL (VACÍO)</h3>
+          <div class="space-y-2 text-sm">
+            <p class="flex justify-between"><span class="text-gray-500">Alcance X</span>
+              <span id="ideal-alcance" class="text-cyan-300 font-bold">— m</span></p>
+            <p class="flex justify-between"><span class="text-gray-500">Altura máx Y</span>
+              <span id="ideal-altura" class="text-cyan-300 font-bold">— m</span></p>
+            <p class="flex justify-between"><span class="text-gray-500">Tiempo vuelo</span>
+              <span id="ideal-tiempo" class="text-cyan-300 font-bold">— s</span></p>
+          </div>
+        </div>
+
+        <!-- Columna REAL -->
+        <div class="bg-black/50 rounded-xl border border-fuchsia-700/50 p-4">
+          <h3 class="text-fuchsia-400 text-xs font-bold mb-3 glow-magenta">▣ MODELO REAL (AIRE+VIENTO)</h3>
+          <div class="space-y-2 text-sm">
+            <p class="flex justify-between"><span class="text-gray-500">Alcance X</span>
+              <span id="real-alcance" class="text-fuchsia-300 font-bold">— m</span></p>
+            <p class="flex justify-between"><span class="text-gray-500">Altura máx Y</span>
+              <span id="real-altura" class="text-fuchsia-300 font-bold">— m</span></p>
+            <p class="flex justify-between"><span class="text-gray-500">Tiempo vuelo</span>
+              <span id="real-tiempo" class="text-fuchsia-300 font-bold">— s</span></p>
+          </div>
+        </div>
+
+        <!-- Columna DIFERENCIA -->
+        <div class="bg-black/50 rounded-xl border border-yellow-700/40 p-4 col-span-2 md:col-span-1">
+          <h3 class="text-yellow-400 text-xs font-bold mb-3">▣ EFECTO DEL AIRE</h3>
+          <div class="space-y-2 text-sm">
+            <p class="flex justify-between"><span class="text-gray-500">Δ Alcance</span>
+              <span id="dif-alcance" class="text-yellow-300 font-bold">— m</span></p>
+            <p class="flex justify-between"><span class="text-gray-500">Reducción</span>
+              <span id="dif-pct" class="text-yellow-300 font-bold">— %</span></p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- =================== LÓGICA (JavaScript) =================== -->
+  <script>
+    const API_URL = "http://127.0.0.1:5000/simular";
+
+    // Lista de los sliders y su formato de visualización
+    const SLIDERS = [
+      { id: "v0",     fmt: v => `${(+v).toFixed(1)} m/s` },
+      { id: "angulo", fmt: v => `${Math.round(v)}°` },
+      { id: "masa",   fmt: v => `${(+v).toFixed(2)} kg` },
+      { id: "k",      fmt: v => `${(+v).toFixed(3)}` },
+      { id: "viento", fmt: v => `${Math.round(v)} m/s` },
+    ];
+    const DEFAULTS = { v0: 30, angulo: 45, masa: 1, k: 0.04, viento: 0 };
+
+    let ultimaRespuesta = null;   // guarda el último JSON del servidor (para exportar)
+
+    // ---------- Configuración del gráfico (Chart.js) ----------
+    const ctx = document.getElementById("grafico").getContext("2d");
+    const grafico = new Chart(ctx, {
+      type: "line",
+      data: {
+        datasets: [
+          {
+            label: "Modelo Ideal (vacío)",
+            data: [],
+            borderColor: "#00ffcc",
+            borderDash: [6, 5],          // punteado
+            borderWidth: 2,
+            pointRadius: 0,
+            tension: 0.1,
+          },
+          {
+            label: "Modelo Real (aire + viento)",
+            data: [],
+            borderColor: "#ff00ff",
+            backgroundColor: "rgba(255, 0, 255, 0.10)",  // relleno
+            borderWidth: 3,
+            pointRadius: 0,
+            fill: true,
+            tension: 0.1,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 250 },
+        parsing: false,   // usamos puntos {x, y} ya calculados
+        scales: {
+          x: {
+            type: "linear",
+            title: { display: true, text: "Distancia X (m)", color: "#7dd3c0" },
+            grid:  { color: "rgba(0,255,204,0.08)" },
+            ticks: { color: "#6b7280" },
+          },
+          y: {
+            beginAtZero: true,
+            title: { display: true, text: "Altura Y (m)", color: "#7dd3c0" },
+            grid:  { color: "rgba(0,255,204,0.08)" },
+            ticks: { color: "#6b7280" },
+          },
+        },
+        plugins: {
+          legend: { labels: { color: "#d1d5db", font: { family: "Consolas" } } },
+        },
+      },
+    });
+
+    // ---------- Utilidades de interfaz ----------
+    function actualizarEtiquetas() {
+      SLIDERS.forEach(s => {
+        const v = document.getElementById(s.id).value;
+        document.getElementById("val-" + s.id).textContent = s.fmt(v);
+      });
+      // Mensaje contextual del viento
+      const vw = +document.getElementById("viento").value;
+      const info = document.getElementById("info-viento");
+      if (vw > 0)      info.textContent = `→ Viento a favor (${vw} m/s)`;
+      else if (vw < 0) info.textContent = `← Viento en contra (${Math.abs(vw)} m/s)`;
+      else             info.textContent = "";
+    }
+
+    function leerParametros() {
+      return {
+        v0:     +document.getElementById("v0").value,
+        angulo: +document.getElementById("angulo").value,
+        masa:   +document.getElementById("masa").value,
+        k:      +document.getElementById("k").value,
+        viento: +document.getElementById("viento").value,
+      };
+    }
+
+    function setEstado(texto, color) {
+      const el = document.getElementById("estado-conexion");
+      el.textContent = texto;
+      el.className = "text-xs mt-1 " + color;
+    }
+
+    // ---------- Comunicación con el backend ----------
+    async function simular() {
+      const params = leerParametros();
+      try {
+        const resp = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(params),
+        });
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        const data = await resp.json();
+        pintarResultados(data);
+        setEstado("● Servidor conectado — simulación OK", "text-green-500");
+      } catch (err) {
+        setEstado("● Sin conexión con el servidor Flask (¿está app.py en ejecución?)",
+                  "text-red-500");
+        console.error(err);
+      }
+    }
+
+    function pintarResultados(data) {
+      ultimaRespuesta = data;   // se conserva para exportación
+
+      // Actualiza las curvas del gráfico
+      grafico.data.datasets[0].data = data.ideal.puntos;
+      grafico.data.datasets[1].data = data.real.puntos;
+      grafico.update();
+
+      // Paneles numéricos
+      document.getElementById("ideal-alcance").textContent = data.ideal.alcance + " m";
+      document.getElementById("ideal-altura").textContent  = data.ideal.altura_max + " m";
+      document.getElementById("ideal-tiempo").textContent  = data.ideal.tiempo + " s";
+      document.getElementById("real-alcance").textContent  = data.real.alcance + " m";
+      document.getElementById("real-altura").textContent   = data.real.altura_max + " m";
+      document.getElementById("real-tiempo").textContent   = data.real.tiempo + " s";
+
+      // Diferencia (efecto del aire)
+      const dif = data.ideal.alcance - data.real.alcance;
+      const pct = data.ideal.alcance > 0 ? (dif / data.ideal.alcance * 100) : 0;
+      document.getElementById("dif-alcance").textContent = dif.toFixed(2) + " m";
+      document.getElementById("dif-pct").textContent     = pct.toFixed(1) + " %";
+    }
+
+    // ---------- Eventos ----------
+    // "Debounce": espera a que el usuario deje de mover el slider antes de pedir al server
+    let debounce = null;
+    function onCambio() {
+      actualizarEtiquetas();
+      clearTimeout(debounce);
+      debounce = setTimeout(simular, 120);
+    }
+
+    SLIDERS.forEach(s => {
+      document.getElementById(s.id).addEventListener("input", onCambio);
+    });
+
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      for (const [id, val] of Object.entries(DEFAULTS)) {
+        document.getElementById(id).value = val;
+      }
+      onCambio();
+    });
+
+    // ---------- Exportación ----------
+    // Dispara la descarga de un archivo a partir de una URL (data: o blob:)
+    function descargar(url, nombre) {
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = nombre;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    // PNG: componemos el gráfico sobre un fondo oscuro (el canvas es transparente)
+    function exportarPNG() {
+      const src = grafico.canvas;
+      const tmp = document.createElement("canvas");
+      tmp.width = src.width;
+      tmp.height = src.height;
+      const ctx2 = tmp.getContext("2d");
+      ctx2.fillStyle = "#0a0e0a";              // mismo tono que el dashboard
+      ctx2.fillRect(0, 0, tmp.width, tmp.height);
+      ctx2.drawImage(src, 0, 0);
+      descargar(tmp.toDataURL("image/png"), "grafica_trayectorias.png");
+    }
+
+    // CSV: vuelca los puntos de ambas curvas (modelo, x, y)
+    function exportarCSV() {
+      if (!ultimaRespuesta) return;
+      let csv = "modelo,x (m),y (m)\n";
+      for (const modelo of ["ideal", "real"]) {
+        for (const p of ultimaRespuesta[modelo].puntos) {
+          csv += `${modelo},${p.x},${p.y}\n`;
+        }
+      }
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      descargar(url, "trayectorias.csv");
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById("btn-png").addEventListener("click", exportarPNG);
+    document.getElementById("btn-csv").addEventListener("click", exportarCSV);
+
+    // ---------- Arranque ----------
+    actualizarEtiquetas();
+    simular();
+  </script>
+</body>
+</html>

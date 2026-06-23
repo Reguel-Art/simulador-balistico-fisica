@@ -1,0 +1,44 @@
+# ───────────────────────────────────────────────────────────
+#  .gitignore — Simulador de Trayectorias Balísticas
+# ───────────────────────────────────────────────────────────
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# --- Entornos virtuales ---
+venv/
+env/
+.venv/
+ENV/
+.python-version
+
+# --- Caché de herramientas ---
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# --- Resultados generados por el simulador ---
+# (descomenta si NO quieres versionar las figuras/datos exportados)
+# *.png
+# *.csv
+
+# --- Editores / IDE ---
+.vscode/
+.idea/
+*.swp
+*~
+
+# --- Sistema operativo ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Herramientas de IA / Claude Code ---
+.claude/
